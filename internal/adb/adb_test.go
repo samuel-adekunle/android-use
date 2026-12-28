@@ -153,13 +153,53 @@ func TestWirelessDisarmTreatsTCPEOFAsSuccess(t *testing.T) {
 }
 
 func TestIsSafeFastASCII(t *testing.T) {
-	if !IsSafeFastASCII("Hello world 123") {
-		t.Fatal("expected plain ASCII to be safe")
+	for _, s := range []string{"Hello world 123", `say "hi"`, "a;b", "$HOME", "line1\nline2", "path/to/file?x=1&y=2"} {
+		if !IsSafeFastASCII(s) {
+			t.Fatalf("expected %q to use zero-APK POSIX-quoted input text", s)
+		}
 	}
-	for _, s := range []string{"£45.50", "café", "line1\nline2", `say "hi"`, "a;b", "100%", "$HOME"} {
+	for _, s := range []string{"£45.50", "café", "100%", "tab\there"} {
 		if IsSafeFastASCII(s) {
 			t.Fatalf("expected %q to route to ADBKeyboard", s)
 		}
+	}
+}
+
+func TestTypeTextMultilineASCIIZeroAPK(t *testing.T) {
+	var calls []string
+	runner := &fakeRunner{
+		handler: func(args []string) ([]byte, []byte, error) {
+			calls = append(calls, strings.Join(args, " "))
+			return nil, nil, nil
+		},
+	}
+	method, err := TypeText(context.Background(), runner, t.TempDir(), "SER1", "SER1", "hello \"world\"\nline 2", false, false)
+	if err != nil {
+		t.Fatalf("TypeText failed: %v", err)
+	}
+	if method != "input_text" {
+		t.Fatalf("expected input_text, got %q", method)
+	}
+	joined := strings.Join(calls, "\n")
+	if !strings.Contains(joined, "'input' 'keyevent' '66'") {
+		t.Fatalf("expected KEYCODE_ENTER between lines, got:\n%s", joined)
+	}
+	if !strings.Contains(joined, `hello%s"world"`) {
+		t.Fatalf("expected space-encoded quoted first line, got:\n%s", joined)
+	}
+}
+
+func TestParseAvahiBrowseOutput(t *testing.T) {
+	raw := `+;wlan0;IPv4;adb-SER123-ab12CD;_adb-tls-connect._tcp;local
+=;wlan0;IPv4;adb-SER123-ab12CD;_adb-tls-connect._tcp;local;pixel.local;192.168.1.50;41235;
+=;wlan0;IPv4;adb-SER123-ab12CD;_adb-tls-connect._tcp;local;pixel.local;192.168.1.50;41235;
+`
+	svcs := ParseAvahiBrowseOutput(raw)
+	if len(svcs) != 1 {
+		t.Fatalf("expected 1 deduplicated service, got %d: %+v", len(svcs), svcs)
+	}
+	if svcs[0].Name != "adb-SER123-ab12CD" || svcs[0].Endpoint != "192.168.1.50:41235" || svcs[0].Service != "_adb-tls-connect._tcp" {
+		t.Fatalf("unexpected service: %+v", svcs[0])
 	}
 }
 
@@ -289,6 +329,9 @@ func TestParseNotificationsRedaction(t *testing.T) {
 	}
 	if metaOnly[0].Title != "" || metaOnly[0].Text != "" {
 		t.Fatalf("expected title/text redacted by default, got %+v", metaOnly[0])
+	}
+	if strings.HasSuffix(metaOnly[0].Key, ":") {
+		t.Fatalf("expected trailing colon trimmed from notification key, got %q", metaOnly[0].Key)
 	}
 	full := ParseNotifications(raw, true, "com.bank.otp")
 	if len(full) != 1 || full[0].Text != "Your code is 123456" {

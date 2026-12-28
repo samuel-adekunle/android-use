@@ -146,7 +146,7 @@ func ParseNotifications(raw string, includeText bool, packageFilter string) []No
 			flush()
 			cur = &NotificationSummary{
 				Package: m[1],
-				Key:     m[2],
+				Key:     strings.TrimSuffix(m[2], ":"),
 			}
 			continue
 		}

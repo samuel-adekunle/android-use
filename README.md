@@ -5,7 +5,7 @@ Zero-dependency Go 1.26 MCP server, CLI, Antigravity plugin, and OpenCode V2 plu
 ## Features
 
 - **Browser-use-equivalent UI loop:** Pruned `uiautomator` XML accessibility trees with short element UIDs (`e1`, `e2`, ...), monotonic `snapshot_id` staleness guards, and inline JPEG/PNG screenshots with dual `FLAG_SECURE` detection (window flags + interior viewport pixel sampling) and pure-Go area-average downscaling.
-- **Reliable UTF-8 and multiline text entry:** Fast safe-ASCII `input text` plus automatic `ADBKeyboard` (`ADB_INPUT_B64`) support with crash-safe persisted IME restore (queries your active IME dynamically before switching and restores it on the next call or session stop).
+- **Reliable text entry:** Printable ASCII (including punctuation, quotes, and multiline newlines split via `KEYCODE_ENTER`) works zero-APK via POSIX-quoted `input text` (including on devices with Android Advanced Protection enabled). Non-ASCII UTF-8 and `%` route automatically through `ADBKeyboard` (`ADB_INPUT_B64`) where APK sideloading is allowed, with crash-safe dynamic IME restore.
 - **Safe remote shell execution:** Structured commands always POSIX single-quote every argument before passing to `adb shell` (`mksh`) and validate package names, namespaces, setting keys, and paths.
 - **System cleanup & diagnostics:** Structured `packages`, `notifications` (metadata-only by default; `include_text: true` opt-in for `--noredact`), `system_info`, `settings`, `files`, and timeout-bounded `shell` (disableable via `mcp-server --no-shell`).
 - **Canonical multi-transport deduplication:** Maps USB, LAN mDNS TLS (`_adb-tls-connect._tcp`), and TCP/IP transports for the same physical device to one canonical hardware ID before locking or caching UI state.

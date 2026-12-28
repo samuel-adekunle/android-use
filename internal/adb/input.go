@@ -200,29 +200,30 @@ func ClearFocusedField(ctx context.Context, runner Runner, transport string) err
 	return err
 }
 
-// IsSafeFastASCII returns true when s can be safely typed with `adb shell input text`.
+// IsSafeFastASCII returns true when s contains only printable ASCII (0x20..0x7E, excluding '%')
+// plus optional CR/LF newlines that can be emitted via POSIX-quoted `input text` and KEYCODE_ENTER.
 func IsSafeFastASCII(s string) bool {
 	if s == "" {
 		return true
 	}
 	for i := 0; i < len(s); i++ {
 		c := s[i]
-		if c == '\n' || c == '\r' || c == '\t' {
-			return false
+		if c == '\n' || c == '\r' {
+			continue
 		}
 		if c < 0x20 || c > 0x7e {
 			return false
 		}
-		// Avoid characters that `input text` or Android's input dispatcher may mangle or misinterpret.
-		switch c {
-		case '%', '\\', '"', '\'', '&', '|', ';', '<', '>', '(', ')', '$', '`', '*', '?', '~', '#', '{', '}', '[', ']':
+		// `%` is interpreted by Android `input text` (`%s` -> space).
+		if c == '%' {
 			return false
 		}
 	}
 	return true
 }
 
-// TypeText uses fast ASCII `input text` when safe, or ADBKeyboard (ADB_INPUT_B64) with crash-safe IME restore.
+// TypeText uses POSIX-quoted `input text` (with newline splitting via KEYCODE_ENTER) for safe ASCII,
+// or ADBKeyboard (ADB_INPUT_B64) with crash-safe IME restore for non-ASCII UTF-8 or `%`.
 func TypeText(ctx context.Context, runner Runner, runtimeDir, transport, canonicalID, text string, clearFirst, submit bool) (string, error) {
 	if clearFirst {
 		if err := ClearFocusedField(ctx, runner, transport); err != nil {
@@ -232,9 +233,21 @@ func TypeText(ctx context.Context, runner Runner, runtimeDir, transport, canonic
 	method := "none"
 	if text != "" {
 		if IsSafeFastASCII(text) {
-			encoded := strings.ReplaceAll(text, " ", "%s")
-			if _, _, err := ShellExec(ctx, runner, transport, "input", "text", encoded); err != nil {
-				return "", fmt.Errorf("input text: %w", err)
+			normalized := strings.ReplaceAll(text, "\r\n", "\n")
+			normalized = strings.ReplaceAll(normalized, "\r", "\n")
+			lines := strings.Split(normalized, "\n")
+			for idx, line := range lines {
+				if line != "" {
+					encoded := strings.ReplaceAll(line, " ", "%s")
+					if _, _, err := ShellExec(ctx, runner, transport, "input", "text", encoded); err != nil {
+						return "", fmt.Errorf("input text: %w", err)
+					}
+				}
+				if idx < len(lines)-1 {
+					if err := Key(ctx, runner, transport, "ENTER"); err != nil {
+						return "", fmt.Errorf("newline enter: %w", err)
+					}
+				}
 			}
 			method = "input_text"
 		} else {
@@ -259,7 +272,7 @@ func typeViaADBKeyboard(ctx context.Context, runner Runner, runtimeDir, transpor
 		return fmt.Errorf("list IMEs: %w", err)
 	}
 	if !strings.Contains(imeList, ADBKeyboardIME) {
-		return errors.New("non-ASCII, quoted, or multiline text requires ADBKeyboard (com.android.adbkeyboard/.AdbIME); install the ~40 KB open-source APK and retry")
+		return errors.New("non-ASCII UTF-8 or '%' text requires ADBKeyboard (com.android.adbkeyboard/.AdbIME); note that Android Advanced Protection blocks ADB APK sideloading (INSTALL_FAILED_VERIFICATION_FAILURE)")
 	}
 
 	// Query active IME dynamically (never hardcode Gboard).

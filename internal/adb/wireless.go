@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"os/exec"
 	"strconv"
 	"strings"
 	"time"
@@ -46,13 +47,56 @@ func ResolveConnectEndpoint(cfg config.Config, target string) (string, error) {
 	return "", fmt.Errorf("cannot resolve %q: use a configured alias, alias:port, or host:port", t)
 }
 
-// ListMDNSServices queries `adb mdns services`.
+// ParseAvahiBrowseOutput parses `avahi-browse -rpt _adb-tls-connect._tcp` resolved lines into MDNSService entries.
+func ParseAvahiBrowseOutput(out string) []MDNSService {
+	var services []MDNSService
+	seen := map[string]bool{}
+	for _, line := range strings.Split(out, "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "=;") {
+			continue
+		}
+		fields := strings.Split(line, ";")
+		if len(fields) < 9 {
+			continue
+		}
+		name := strings.TrimSpace(fields[3])
+		svcType := strings.TrimSpace(fields[4])
+		ip := strings.TrimSpace(fields[7])
+		port := strings.TrimSpace(fields[8])
+		if name == "" || ip == "" || port == "" {
+			continue
+		}
+		endpoint := net.JoinHostPort(ip, port)
+		key := name + "|" + endpoint
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		services = append(services, MDNSService{
+			Name:     name,
+			Service:  svcType,
+			Endpoint: endpoint,
+		})
+	}
+	return services
+}
+
+// ListMDNSServices queries `adb mdns services`, falling back to `avahi-browse` when adb lacks built-in mDNS support.
 func ListMDNSServices(ctx context.Context, runner Runner) ([]MDNSService, error) {
 	out, _, err := runner.Run(ctx, "mdns", "services")
-	if err != nil {
-		return nil, err
+	if err == nil {
+		return ParseMDNSServices(string(out)), nil
 	}
-	return ParseMDNSServices(string(out)), nil
+	if avahiPath, lookErr := exec.LookPath("avahi-browse"); lookErr == nil {
+		actx, cancel := context.WithTimeout(ctx, 4*time.Second)
+		defer cancel()
+		avahiOut, avahiErr := exec.CommandContext(actx, avahiPath, "-rpt", "_adb-tls-connect._tcp").Output()
+		if avahiErr == nil {
+			return ParseAvahiBrowseOutput(string(avahiOut)), nil
+		}
+	}
+	return nil, err
 }
 
 // Pair executes Android 11+ wireless debugging pairing (`adb pair <host:port> <code>`).

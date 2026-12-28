@@ -13,7 +13,7 @@ Use `android-use` for mobile-only Android apps without a web/API surface, Androi
 2. **Capture UI tree first:** Call `snapshot` to dump a pruned accessibility tree with short UIDs (`e1`, `e2`, ...), center coordinates, focus window, and `snapshot_id`.
 3. **Visual fallback / verification:** Call `screenshot` (defaults to JPEG q80, `max_width: 720`). Inspect `flag_secure_suspected`; if `uiautomator` reports `could not get idle state` (animations, blinking cursor, Canvas/WebView/Flutter), fall back to `screenshot` + coordinate `tap(x, y)`.
 4. **Act:** Call `tap`, `type`, `swipe`, `key`, or `launch`. Mutating tools automatically invalidate the cached snapshot so stale UIDs fail closed; call `snapshot` again before tapping another UID.
-5. **UTF-8 and multiline text:** Clean printable ASCII uses `input text`. Non-ASCII symbols, quotes, or newlines route automatically through `ADBKeyboard` (`com.android.adbkeyboard/.AdbIME`, `ADB_INPUT_B64`), persisting the prior IME before switching and restoring it afterward (even after crashes on the next call or session stop).
+5. **Text entry:** Printable ASCII (including punctuation, quotes, and multiline newlines split via `KEYCODE_ENTER`) uses POSIX-quoted `input text` with zero extra APKs (works even when Android Advanced Protection is enabled). Non-ASCII UTF-8 and `%` route through `ADBKeyboard` (`com.android.adbkeyboard/.AdbIME`, `ADB_INPUT_B64`) when installed, with crash-safe dynamic IME restore. Note: Android Advanced Protection blocks ADB APK sideloading (`INSTALL_FAILED_VERIFICATION_FAILURE`).
 
 ## 2. Three-Tier Wireless Transport
 
