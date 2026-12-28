@@ -1,0 +1,23 @@
+{
+  "android-use": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp_android-use_android_.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "android-use hook pre",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "android-use hook stop",
+        "timeout": 10
+      }
+    ]
+  }
+}

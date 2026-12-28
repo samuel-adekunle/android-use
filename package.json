@@ -1,0 +1,23 @@
+{
+  "name": "android-use",
+  "version": "0.1.0",
+  "description": "Android UI automation, system management, and per-device lease coordination for Antigravity and OpenCode.",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/samuel-adekunle/android-use.git"
+  },
+  "exports": {
+    ".": "./src/opencode.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.4.0",
+    "@types/bun": "^1.5.0",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "@opencode/plugin": "2.6.7"
+  }
+}

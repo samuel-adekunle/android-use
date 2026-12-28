@@ -1,0 +1,18 @@
+{
+  "name": "android-use",
+  "displayName": "Android Use",
+  "version": "0.1.0",
+  "description": "Android UI automation, system management, multi-transport wireless ADB, and per-device lease coordination (Go MCP server + CLI + Antigravity and OpenCode plugins).",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "Samuel Adekunle",
+    "url": "https://github.com/samuel-adekunle"
+  },
+  "homepage": "https://github.com/samuel-adekunle/android-use",
+  "repository": "https://github.com/samuel-adekunle/android-use",
+  "suggestedPrompts": [
+    "List attached Android devices and inspect battery/storage health",
+    "Take a UI snapshot and screenshot of my connected Android device",
+    "Audit installed user apps and trim cached app storage"
+  ]
+}
